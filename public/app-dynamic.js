@@ -10,6 +10,18 @@ async function init(){
     fetchJson("content/site.json"),fetchJson("content/program.json"),fetchJson("content/places.json"),fetchJson("content/gallery.json"),fetchJson("content/downloads.json"),fetchJson("content/faq.json"),fetchJson("content/news.json"),fetchJson("content/legal.json"),fetchJson("content/diary.json"),fetchJson("content/journey.json")
   ]);
   if(journey.status==="fulfilled")journeyData=journey.value;
+  const isLuxembourgTrip=document.documentElement.dataset.publicTrip==="luxemburg-2027"
+    || location.pathname.split("/").filter(Boolean)[0]==="luxemburg-2027";
+  if(isLuxembourgTrip){
+    const oldDeparture="2027-01-31T20:00:00";
+    const departure="2027-01-31T07:00:00+01:00";
+    if(site.status==="fulfilled"&&site.value.departure===oldDeparture){
+      site.value={...site.value,departure,countdownDateText:"2027-01-31 · 07:00 Uhr"};
+    }
+    if(journeyData?.trip?.start===oldDeparture){
+      journeyData={...journeyData,trip:{...journeyData.trip,start:departure}};
+    }
+  }
   if(site.status==="fulfilled")applySite(site.value);
   if(program.status==="fulfilled"){programData=program.value;renderProgram(program.value.days||[]);renderToday(program.value.days||[],journeyData);applySmartJourney(site.status==="fulfilled"?site.value:{},program.value.days||[],journeyData)}
   if(places.status==="fulfilled")renderMap(places.value.places||[]);
