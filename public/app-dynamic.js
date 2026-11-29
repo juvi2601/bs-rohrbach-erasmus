@@ -38,6 +38,17 @@ function applySite(site){
   if(site.features){const sections={news:"news",diary:"reisetagebuch",gallery:"galerie",upload:"reisegruppe",map:"karte",downloads:"downloads",emergency:"notfall"};Object.entries(sections).forEach(([key,id])=>{const el=qs("#"+id);if(el)el.hidden=site.features[key]===false})}
   setText("brandTitle",site.school);setText("brandSubtitle",site.brandSubtitle);
   setText("heroEyebrow",site.heroEyebrow);const heroTitle=location.pathname.split("/").filter(Boolean)[0]==="luxemburg-2027"?"Luxemburg 2027":(site.heroTitle||site.tripTitle||"");const heroTitleEl=qs("#heroTitle");if(heroTitleEl){const match=heroTitle.match(/^(.*?)(\s+\d{4})$/);if(match){heroTitleEl.textContent=match[1]+" ";const accent=document.createElement("span");accent.textContent=match[2].trim();heroTitleEl.appendChild(accent)}else{heroTitleEl.textContent=heroTitle}}setText("heroSubtitle",site.subtitle);
+  if(location.pathname.split("/").filter(Boolean)[0]==="luxemburg-2027"){
+    const subtitle=qs("#heroSubtitle");
+    if(subtitle){
+      const fullIntro="Fünftägige Erasmus+-Bildungsreise der Klassen 3aDAB2 und 3bBKK2 der Berufsschule Rohrbach gemeinsam mit unserer deutschen Partnerschule Waldkirchen. Im Mittelpunkt stehen die Institutionen der Europäischen Union, europäische Demokratie, Finanzkontrolle und Rechtsprechung sowie Geschichte, Kultur und Wissenschaft Luxemburgs. Besuche bei EU-Institutionen, in der Altstadt, auf Burg Vianden und im Luxembourg Science Center verbinden Fachwissen mit europäischen Begegnungen.";
+      if(site.subtitle?.length===240 && fullIntro.startsWith(site.subtitle)){
+        subtitle.textContent=fullIntro;
+      }
+      subtitle.style.fontSize="clamp(0.94rem, 1.2vw, 1.12rem)";
+      subtitle.style.lineHeight="1.5";
+    }
+  }
   setText("heroPrimaryButton",site.heroPrimaryButton);setText("heroSecondaryButton",site.heroSecondaryButton);
   if(site.hero){const hm=qs("#heroMedia");if(hm)hm.style.backgroundImage=`url('${site.hero.replace(/'/g,"%27")}')`}
   setText("countdownLabel",site.countdownLabel);
