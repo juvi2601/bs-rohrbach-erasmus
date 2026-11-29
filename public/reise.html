@@ -107,7 +107,7 @@
     <p class="eyebrow" id="groupEyebrow">Nur mit Schulkonto</p>
     <h2 id="groupTitle">Interner Bereich</h2>
     <p id="groupIntro">Lade ausgewählte Fotos und kurze Videos direkt über unsere Reisewebsite hoch. Nach der Prüfung durch die Redaktion können freigegebene Medien in der Galerie und im Reisetagebuch erscheinen.</p>
-    <div class="student-actions"><a class="button button-blue" href="/upload.html" id="uploadButton">🔐 Zum Foto-Upload</a></div>
+    <div class="student-actions"><a class="button button-blue" href="/upload.html" id="uploadButton">🔐 Zum Foto-Upload</a><a id="travelDataButton" class="button button-dark" href="/teilnehmerdaten?trip=luxemburg-2027" hidden style="display:none">📋 Meine Reisedaten</a></div>
     <small id="uploadNote">Anmeldung mit dem Microsoft-365-Schulkonto erforderlich.</small>
   </div>
   <aside class="group-info" aria-label="Hinweise zum Foto-Upload">
@@ -159,6 +159,12 @@ if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then
       if(data.heroKey)data.hero=await publicImage(data.heroKey);
       if(data.hotel?.imageKey)data.hotel.image=await publicImage(data.hotel.imageKey);
       if(data.studentArea)data.studentArea.uploadUrl=`/${encodeURIComponent(routeId)}/upload/`;
+      if(routeId==='luxemburg-2027' && data.studentArea){
+        data.studentArea.text='Melde dich mit deinem Microsoft-365-Schulkonto an, um Fotos und Videos hochzuladen oder deine persönlichen Reisedaten zu erfassen.';
+        const travelDataButton=document.getElementById('travelDataButton');
+        travelDataButton.hidden=false;
+        travelDataButton.style.removeProperty('display');
+      }
       return data;
     }
     if(resource==='program'){
