@@ -24,7 +24,15 @@ async function init(){
   }
   if(site.status==="fulfilled")applySite(site.value);
   if(program.status==="fulfilled"){programData=program.value;renderProgram(program.value.days||[]);renderToday(program.value.days||[],journeyData);applySmartJourney(site.status==="fulfilled"?site.value:{},program.value.days||[],journeyData)}
-  if(places.status==="fulfilled")renderMap(places.value.places||[]);
+  if(places.status==="fulfilled"){
+    const mapPlaces=places.value.places||[];
+    const creditsPanel=legal.status==="fulfilled"&&legal.value?.bildnachweise;
+    if(isLuxembourgTrip&&creditsPanel&&legal.value.footerLinks?.some(link=>link.panel==="bildnachweise")){
+      renderMap(collectLuxembourgMapCredits(mapPlaces,creditsPanel));
+    }else{
+      renderMap(mapPlaces);
+    }
+  }
   if(gallery.status==="fulfilled"){galleryData=gallery.value.photos||[];renderGallery(galleryData)}
   fetchJson("/api/media/gallery").then(r=>{const approved=Array.isArray(r?.items)?r.items.map(x=>({...x,_studentPhoto:true})):[];if(approved.length){galleryData=[...approved,...galleryData];renderGallery(galleryData)}}).catch(()=>{});
   if(downloads.status==="fulfilled")renderDownloads(downloads.value.downloads||[]);
@@ -574,6 +582,37 @@ function renderEmergency(items){const grid=qs("#emergencyGrid");if(!grid)return;
 function renderDownloads(items){const rows=items.filter(x=>x.published&&x.file);qs("#downloadsGrid").innerHTML=rows.length?rows.map(x=>`<article class="download-card"><div class="download-icon">${esc(x.icon||"📄")}</div><h3>${esc(x.title)}</h3><p>${esc(x.description)}</p><a class="button button-blue" href="${esc(x.file)}" target="_blank" rel="noopener">Öffnen</a></article>`).join(""):'<div class="empty-state">Derzeit sind noch keine öffentlichen Dokumente freigegeben.</div>'}
 function renderFaq(items){qs("#faqList").innerHTML=items.map((x,i)=>`<article class="faq-item"><button aria-expanded="false">${esc(x.question)}<span>＋</span></button><div class="faq-answer">${esc(x.answer)}</div></article>`).join("");qsa(".faq-item button").forEach(b=>b.addEventListener("click",()=>{const item=b.parentElement,open=item.classList.toggle("open");b.setAttribute("aria-expanded",String(open));qs("span",b).textContent=open?"−":"＋"}))}
 
+
+function collectLuxembourgMapCredits(places,panel){
+  const credits=[];
+  const mapPlaces=places.map(place=>{
+    const match=String(place.description||"").match(/^(?:(.*?) · )?Bild: (.+)$/s);
+    if(!match)return place;
+    const links=[],details=[];
+    for(const part of match[2].split(" · ")){
+      const url=part.match(/https?:\/\/[^\s]+$/)?.[0];
+      if(url){
+        links.push({url,label:url.startsWith("https://creativecommons.org/")?"Lizenz ansehen":"Bildquelle ansehen"});
+      }else{
+        details.push(part);
+      }
+    }
+    credits.push({heading:place.title,paragraphs:details,links});
+    return {...place,description:match[1]||""};
+  });
+  panel.blocks=(panel.blocks||[]).flatMap(block=>{
+    if(block.heading==="Österreichhaus Brüssel")return [];
+    if(block.heading==="Weitere Reisefotos"&&credits.length){
+      return [{heading:"Kartenfotos – Luxemburg 2027"},...credits];
+    }
+    return [{
+      ...block,
+      links:block.links?.map(link=>({...link,url:link.url.replace("Br%C3%BCsselreise%202026","Luxemburg%202027")}))
+    }];
+  });
+  if(credits.length&&!panel.blocks.includes(credits[0]))panel.blocks.push(...credits);
+  return mapPlaces;
+}
 
 function renderLegalLinks(items){
   const wrap=qs("#footerLegalLinks");if(!wrap)return;
