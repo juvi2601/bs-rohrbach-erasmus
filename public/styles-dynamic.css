@@ -1374,3 +1374,11 @@ footer{background:var(--theme-dark)!important}
 .news-document-link{display:inline-flex;align-items:center;justify-content:center;gap:9px;max-width:100%;margin-top:12px;padding:12px 16px;border-radius:12px;background:#e9f2ff;color:#0757b6!important;font-size:14px;font-weight:750;text-decoration:none!important;transition:background .2s ease,transform .2s ease}
 .news-document-link:hover,.news-document-link:focus-visible{background:#d6e8ff;transform:translateY(-1px);outline-offset:3px}
 html[data-theme="dark"] .news-document-link{background:#183a69;color:#f2f7ff!important}
+
+/* Align the hotel eyebrow with the hotel name. */
+.hotel-copy #hotelEyebrow {
+  max-width: none;
+  margin-inline: 0;
+  padding-inline: 0;
+  text-align: start;
+}
