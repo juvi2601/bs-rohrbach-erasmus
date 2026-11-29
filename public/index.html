@@ -53,6 +53,10 @@ footer{background:var(--navy);color:#fff;padding:30px max(20px,calc((100vw - 118
 @media(max-width:980px){.archive-trip-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:720px){.archive-trip-grid{grid-template-columns:1fr}.archive-trip-card{height:245px;min-height:245px}}
 
+.past-trip-card{box-shadow:0 10px 26px rgba(25,34,44,.1)}
+.past-trip-card .trip-bg{filter:grayscale(85%)}
+.past-trip-card .trip-shade{background:linear-gradient(180deg,rgba(75,80,85,.17),rgba(49,54,60,.39) 42%,rgba(27,32,39,.93) 78%,#181e26)}
+.past-trip-card .trip-country{color:#dce2e8}
 </style>
 </head>
 <body>
@@ -105,15 +109,23 @@ async function init(){
     if(!r.ok)throw new Error(d.message||'Reisen konnten nicht geladen werden.');
     const trips=Array.isArray(d.trips)?d.trips:[];
     const archivedTrips=Array.isArray(d.archivedTrips)?d.archivedTrips:[];
-    const card=t=>`
-      <article class="trip-card ${t.status==='archived'?'archive-trip-card':''}">
+    const today = new Intl.DateTimeFormat('sv-SE', {
+      timeZone: 'Europe/Vienna', year: 'numeric', month: '2-digit', day: '2-digit'
+    }).format(new Date());
+    const card=t=>{
+      const title=t.id==='luxemburg-2027'?'Luxemburg 2027':t.title;
+      const isPast=/^\d{4}-\d{2}-\d{2}$/.test(t.endDate)&&t.endDate<today;
+      const cardClass=t.status==='archived'?'archive-trip-card':isPast?'past-trip-card':'';
+      return `
+      <article class="trip-card ${cardClass}">
         ${t.status==='archived'?'<span class="archive-badge">ARCHIV</span>':''}
-        <a href="${esc(t.path)}" aria-label="${esc(t.title)} öffnen" style="position:absolute;inset:0;z-index:2"></a>
+        <a href="${esc(t.path)}" aria-label="${esc(title)} öffnen" style="position:absolute;inset:0;z-index:2"></a>
         <div class="trip-bg" style="background-image:url('${esc(t.heroUrl||'/images/hero.jpg')}')"></div><div class="trip-shade"></div>
-        <div class="trip-body"><span class="trip-country">${esc(t.country||t.destination||'Erasmus+')}</span><h3>${esc(t.title)}</h3>
+        <div class="trip-body"><span class="trip-country">${esc(t.country||t.destination||'Erasmus+')}</span><h3>${esc(title)}</h3>
         <div class="trip-meta">${esc(t.destination||'')}${t.startDate?`<br>${esc(fmtDate(t.startDate))}${t.endDate?` – ${esc(fmtDate(t.endDate))}`:''}`:''}</div>
         <a class="trip-button" href="${esc(t.path)}" style="position:relative;z-index:4">Reise ansehen →</a></div>
       </article>`;
+    };
     document.getElementById('tripGrid').innerHTML=trips.length?trips.map(card).join(''):'<div class="empty">Derzeit sind keine aktuellen Reisen veröffentlicht.</div>';
     const archivePanel=document.getElementById('archivePanel'),archiveGrid=document.getElementById('archiveTripGrid');
     if(archivedTrips.length){
