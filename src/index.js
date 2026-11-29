@@ -503,6 +503,8 @@ function cleanTripDraft(input={}){
   const locations=(input.locations&&typeof input.locations==='object')?input.locations:{};
   const arr=v=>Array.isArray(v)?v.map(x=>cleanText(x,180)).filter(Boolean):[];
   const bool=(v,d=true)=>typeof v==='boolean'?v:d;
+  const programImages=arr(images.program).slice(0,30);
+  const mapImageKeys=new Set(programImages.filter(key=>key.startsWith(`__system/trips/assets/${id}/program/`)));
   return {
     id,title,destination,country,startDate,endDate,subtitle,theme:{primary,accent},status:'draft',
     website:{school,heroEyebrow,heroTitle,brandSubtitle,intro,countdownLabel,departureTime,returnTime,hotelName,hotelAddress,contactName,contactPhone,notice},
@@ -512,8 +514,11 @@ function cleanTripDraft(input={}){
     emergency:{contactName:cleanText(emergency.contactName||contactName,140),contactPhone:cleanText(emergency.contactPhone||contactPhone,80),schoolPhone:cleanText(emergency.schoolPhone,80),insurance:cleanText(emergency.insurance,300),notes:cleanText(emergency.notes,400)},
     documents:{program:cleanText(documents.program,220),packingList:cleanText(documents.packingList,220),parentInfo:cleanText(documents.parentInfo,220),insuranceInfo:cleanText(documents.insuranceInfo,220),other:cleanText(documents.other,400)},
     features:{news:bool(features.news),diary:bool(features.diary),gallery:bool(features.gallery),upload:bool(features.upload),map:bool(features.map),smartJourney:bool(features.smartJourney),downloads:bool(features.downloads),emergency:bool(features.emergency)},
-    locations:{places:(Array.isArray(locations.places)?locations.places:[]).slice(0,40).map(place=>({name:cleanText(place?.name,140),address:cleanText(place?.address,220),description:cleanText(place?.description,400)})).filter(place=>place.name||place.address)},
-    images:{hero:cleanText(images.hero,300),hotel:cleanText(images.hotel,300),program:arr(images.program).slice(0,30)},
+    locations:{places:(Array.isArray(locations.places)?locations.places:[]).slice(0,40).map(place=>({name:cleanText(place?.name,140),address:cleanText(place?.address,220),description:cleanText(place?.description,400),
+      imageKey:mapImageKeys.has(place?.imageKey)?place.imageKey:'',
+      imageCredit:mapImageKeys.has(place?.imageKey)?cleanText(place.imageCredit,700):''
+    })).filter(place=>place.name||place.address)},
+    images:{hero:cleanText(images.hero,300),hotel:cleanText(images.hotel,300),program:programImages},
     program:{days:(Array.isArray(program.days)?program.days:[]).slice(0,31).map((day,di)=>{
       const date=/^\d{4}-\d{2}-\d{2}$/.test(String(day?.date||''))?String(day.date):'';
       return {
@@ -718,8 +723,8 @@ async function draftPlacesResource(draft,env){
       category:'Sehenswürdigkeit',
       address:p.address||'',
       walk:'',
-      image:'',
-      description:p.description||'',
+      imageKey:p.imageKey||'',
+      description:[p.description,p.imageKey&&p.imageCredit?`Bild: ${p.imageCredit}`:''].filter(Boolean).join(' · '),
       maps:p.address?`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.address)}`:''
     });
   }
@@ -1941,6 +1946,11 @@ export default {async fetch(request,env){
         await env.MEDIA_BUCKET.delete(key);
         draft.images=draft.images&&typeof draft.images==='object'?draft.images:{hero:'',hotel:'',program:[]};
         draft.images.program=(Array.isArray(draft.images.program)?draft.images.program:[]).filter(x=>x!==key);
+        for(const place of draft.locations?.places||[]){
+          if(place.imageKey!==key)continue;
+          place.imageKey='';
+          place.imageCredit='';
+        }
         if(draft.program&&Array.isArray(draft.program.days)){
           draft.program.days.forEach(day=>(Array.isArray(day.events)?day.events:[]).forEach(event=>{
             const list=Array.isArray(event.images)?event.images:(event.image?[event.image]:[]);

@@ -128,7 +128,7 @@
 <div class="field full"><div class="image-slots">
  <div class="image-slot"><strong>Titelbild *</strong><p>Das große Hauptbild der Reisewebsite.</p><input id="heroImageFile" type="file" accept="image/jpeg,image/png,image/webp"><button type="button" class="button" data-upload-slot="hero">Titelbild hochladen</button><div id="heroImageStatus" class="image-status">Noch kein Bild zugeordnet.</div></div>
  <div class="image-slot"><strong>Hotelbild</strong><p>Bild der Unterkunft bzw. des Hotels.</p><input id="hotelImageFile" type="file" accept="image/jpeg,image/png,image/webp"><button type="button" class="button" data-upload-slot="hotel">Hotelbild hochladen</button><div id="hotelImageStatus" class="image-status">Noch kein Bild zugeordnet.</div></div>
- <div class="image-slot program"><strong>Programmbilder</strong><p>Mehrere Bilder für Programmpunkte. Die Zuordnung zu einzelnen Programmpunkten erfolgt in Schritt 7.</p><input id="programImageFile" type="file" accept="image/jpeg,image/png,image/webp"><button type="button" class="button" data-upload-slot="program">Programmbild hinzufügen</button><div id="programImageStatus" class="image-status">Noch keine Programmbilder zugeordnet.</div><div id="programImageLibrary" class="program-library"></div></div>
+ <div class="image-slot program"><strong>Programmbilder</strong><p>Mehrere Bilder für Programmpunkte. Zuordnung zu Kartenorten in Schritt 5 und zu Programmpunkten in Schritt 7.</p><input id="programImageFile" type="file" accept="image/jpeg,image/png,image/webp"><button type="button" class="button" data-upload-slot="program">Programmbild hinzufügen</button><div id="programImageStatus" class="image-status">Noch keine Programmbilder zugeordnet.</div><div id="programImageLibrary" class="program-library"></div></div>
 </div></div>
 <div class="preview"><div class="preview-band" id="band"></div><p class="eyebrow">Vorschau</p><h3 id="previewTitle">Neue Erasmus+-Reise</h3><p id="previewMeta">Reiseziel und Zeitraum erscheinen hier.</p><p id="previewSub"></p></div>
 </div>
@@ -262,22 +262,25 @@ init().catch(e=>$('message').textContent=e.message);
 
 window.tripMapPlaces=window.tripMapPlaces||[];
 function mapPlaceHtml(p={},i=0){
+ const photos=(window.tripImages?.program||[]).map((key,index)=>`<option value="${escHtml(key)}"${key===p.imageKey?' selected':''}>Programmbild ${index+1}</option>`).join('');
  return `<div class="map-place-row" data-map-place="${i}">
    <div><label>Name des Ortes</label><input data-map-field="name" value="${escHtml(p.name||'')}" placeholder="z. B. Ars Electronica Center"></div>
    <div><label>Adresse</label><input data-map-field="address" value="${escHtml(p.address||'')}" placeholder="z. B. Ars-Electronica-Straße 1, 4040 Linz"></div>
    <div class="full"><label>Kurze Beschreibung</label><textarea data-map-field="description" placeholder="Was soll auf der Karte zu diesem Ort stehen?">${escHtml(p.description||'')}</textarea></div>
+   <div><label for="map-photo-${i}">Foto für den Kartenort</label><select id="map-photo-${i}" data-map-field="imageKey"><option value="">Ohne Foto</option>${photos}</select></div>
+   <div><label for="map-credit-${i}">Bildnachweis</label><input id="map-credit-${i}" data-map-field="imageCredit" maxlength="700" value="${escHtml(p.imageCredit||'')}" placeholder="Name, Lizenz, Quelle"></div>
    <div class="map-place-actions"><button type="button" class="danger-link remove-map-place">Ort entfernen</button></div>
  </div>`;
 }
 function renderMapPlaces(){
  const box=$('mapPlaces');if(!box)return;
  box.innerHTML=(window.tripMapPlaces||[]).map(mapPlaceHtml).join('')||'<div class="notice">Noch keine Kartenorte eingetragen.</div>';
- box.querySelectorAll('.remove-map-place').forEach(btn=>btn.onclick=()=>{collectMapPlaces();const i=Number(btn.closest('.map-place-row').dataset.mapPlace);window.tripMapPlaces.splice(i,1);renderMapPlaces()});
+ box.querySelectorAll('.remove-map-place').forEach(btn=>btn.onclick=()=>{const i=Number(btn.closest('.map-place-row').dataset.mapPlace);collectMapPlaces();window.tripMapPlaces.splice(i,1);renderMapPlaces()});
 }
 function collectMapPlaces(){
  const rows=[...document.querySelectorAll('.map-place-row')];
- if(rows.length)window.tripMapPlaces=rows.map(row=>{const o={name:'',address:'',description:''};row.querySelectorAll('[data-map-field]').forEach(el=>o[el.dataset.mapField]=el.value.trim());return o}).filter(x=>x.name||x.address||x.description);
- return window.tripMapPlaces||[];
+ if(rows.length)window.tripMapPlaces=rows.map(row=>{const o={name:'',address:'',description:''};row.querySelectorAll('[data-map-field]').forEach(el=>o[el.dataset.mapField]=el.value.trim());return o});
+ return (window.tripMapPlaces||[]).filter(x=>x.name||x.address||x.description);
 }
 function toggleMapPlaces(){
  const section=$('mapPlacesSection');if(section)section.hidden=!$('featMap')?.checked;
@@ -321,7 +324,7 @@ async function deleteProgramImage(key){
  if(!confirm('Dieses Programmbild wirklich löschen? Die Zuordnung zu Programmpunkten wird ebenfalls entfernt.'))return;
  setStatus('Programmbild wird gelöscht…','');
  try{
-   collectProgramDays();
+   collectProgramDays();collectMapPlaces();
    const r=await fetch(`/api/trips/draft-image?id=${encodeURIComponent(editId)}&key=${encodeURIComponent(key)}`,{method:'DELETE',headers:{Authorization:`Bearer ${await token()}`}});
    const data=await r.json();if(!r.ok)throw new Error(data.message||'Löschen fehlgeschlagen.');
    window.tripImages.program=(window.tripImages.program||[]).filter(x=>x!==key);
@@ -329,7 +332,11 @@ async function deleteProgramImage(key){
      event.images=(Array.isArray(event.images)?event.images:(event.image?[event.image]:[])).filter(x=>x!==key);
      event.image=event.images[0]||'';
    }));
-   updateImageStatuses();renderProgramImageLibrary();renderProgramDays();
+   for(const place of window.tripMapPlaces){
+     if(place.imageKey!==key)continue;
+     place.imageKey='';place.imageCredit='';
+   }
+   updateImageStatuses();renderProgramImageLibrary();renderProgramDays();renderMapPlaces();
    setStatus('Programmbild gelöscht. Die Zuordnungen wurden aktualisiert.','ok');
  }catch(e){setStatus(e.message||'Löschen fehlgeschlagen.','error')}
 }
@@ -343,7 +350,7 @@ async function uploadTripImage(slot){
    const r=await fetch(`/api/trips/draft-image?id=${encodeURIComponent(editId)}&slot=${encodeURIComponent(slot)}`,{method:'POST',headers:{Authorization:`Bearer ${accessToken}`,'Content-Type':file.type,'X-File-Name':encodeURIComponent(file.name)},body:file});
    const data=await r.json(); if(!r.ok)throw new Error(data.message||'Upload fehlgeschlagen.');
    if(slot==='program')window.tripImages.program=[...(window.tripImages.program||[]),data.key]; else window.tripImages[slot]=data.key;
-   updateImageStatuses(); if(slot==='program'){renderProgramImageLibrary();if(wizardStep===7){collectProgramDays();renderProgramDays();}}
+   updateImageStatuses(); if(slot==='program'){collectMapPlaces();renderMapPlaces();renderProgramImageLibrary();if(wizardStep===7){collectProgramDays();renderProgramDays();}}
    setStatus('Bild hochgeladen. Bitte anschließend Änderungen speichern.','ok');
  }catch(e){setStatus(e.message||'Upload fehlgeschlagen.','error');}
 }
