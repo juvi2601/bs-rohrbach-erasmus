@@ -459,7 +459,12 @@ let fallbackActive=false;primary.on('tileerror',()=>{if(!fallbackActive){fallbac
   renderMapFrame(0);
 }
 async function loadWeather(places=[]){
-  const primary=places[0]||{name:"Brüssel",lat:50.8503,lon:4.3517};
+  const isLuxembourgTrip=document.documentElement.dataset.publicTrip==="luxemburg-2027"
+    || location.pathname.split("/").filter(Boolean)[0]==="luxemburg-2027";
+  const primary=isLuxembourgTrip
+    ? {name:"Luxemburg-Stadt",lat:49.61167,lon:6.13}
+    : places[0]||{name:"Brüssel",lat:50.8503,lon:4.3517};
+  if(isLuxembourgTrip)setText("weatherTitle",`Wetter in ${primary.name}`);
   const current=qs("#weatherCurrent"),forecast=qs("#weatherForecast");
   try{
     const u=`https://api.open-meteo.com/v1/forecast?latitude=${primary.lat}&longitude=${primary.lon}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=4&timezone=Europe%2FBrussels`;
