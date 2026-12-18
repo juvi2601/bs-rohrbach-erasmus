@@ -33,7 +33,7 @@ function setLoginMessage(text){ $('loginMessage').textContent = text || ''; }
 
 function applyTripContext(){
   if(!config)return;
-  const label=config.tripLabel||config.tripTitle||'Brüssel 2026';
+  const label=config.tripLabel||config.tripTitle||(uploadTrip==='bruessel-2026'?'Brüssel 2026':'Schulreise');
   const back=config.backUrl||'/';
   if($('uploadTripLabel'))$('uploadTripLabel').textContent=label;
   if($('uploadBrandLink'))$('uploadBrandLink').href=back;

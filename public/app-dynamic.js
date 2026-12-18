@@ -10,8 +10,7 @@ async function init(){
     fetchJson("content/site.json"),fetchJson("content/program.json"),fetchJson("content/places.json"),fetchJson("content/gallery.json"),fetchJson("content/downloads.json"),fetchJson("content/faq.json"),fetchJson("content/news.json"),fetchJson("content/legal.json"),fetchJson("content/diary.json"),fetchJson("content/journey.json")
   ]);
   if(journey.status==="fulfilled")journeyData=journey.value;
-  const isLuxembourgTrip=document.documentElement.dataset.publicTrip==="luxemburg-2027"
-    || location.pathname.split("/").filter(Boolean)[0]==="luxemburg-2027";
+  const isLuxembourgTrip=isLuxTrip();
   if(isLuxembourgTrip){
     const oldDeparture="2027-01-31T20:00:00";
     const departure="2027-01-31T07:00:00+01:00";
@@ -46,7 +45,19 @@ async function init(){
 function setText(id,value){const el=qs("#"+id);if(el&&value!==undefined&&value!==null)el.textContent=value}
 function setLink(id,label,url){const el=qs("#"+id);if(!el)return;if(label)setText(id,label);if(url){el.href=url;el.target="_blank";el.rel="noopener"}}
 function renderSectionHead(prefix,data={}){setText(prefix+"Eyebrow",data.eyebrow);setText(prefix+"Title",data.title);setText(prefix+"Intro",data.intro)}
+function isLuxTrip(){
+  const id=window.TRAVEL_PREVIEW_MODE ? new URLSearchParams(location.search).get("id") : document.documentElement.dataset.publicTrip||location.pathname.split("/").filter(Boolean)[0];
+  return id==="luxemburg-2027";
+}
+function tripDayDate(day,site){
+  const date=String(day.date||"").trim();
+  const year=day.year||site.tripYear||site.departure?.slice(0,4);
+  return /^\d{1,2}\.\d{1,2}\.$/.test(date)&&year ? date+year : date;
+}
 function applySite(site){
+  const destination=isLuxTrip()?"Luxemburg":site.tripDestination||site.destination;
+  setText("diaryEyebrow",destination?"Unterwegs in "+destination:"Gemeinsam unterwegs");
+  if(destination)setText("mapReset",destination+" anzeigen");
   window.__SITE=site;
   if(site.meta){document.title=site.meta.pageTitle||document.title;const m=qs('meta[name="description"]');if(m&&site.meta.description)m.content=site.meta.description}
   if(site.theme){
@@ -82,20 +93,20 @@ function applySite(site){
   const t=site.today||{};setText("todayEyebrow",t.eyebrow);setText("todayTitle",t.beforeTitle);setText("todayText",t.beforeText);setText("progressLabel",t.beforeLabel);setText("progressDate",t.dateRange);
   const s=site.sections||{};renderSectionHead("news",s.news);renderSectionHead("program",s.program);renderSectionHead("map",s.map);renderSectionHead("weather",s.weather);renderSectionHead("gallery",s.gallery);renderSectionHead("downloads",s.downloads);renderSectionHead("faq",s.faq);
   setText("programNotice",site.notice||(s.program||{}).intro);
-  const h=site.hotel||{};setText("hotelEyebrow",h.eyebrow);setText("hotelTitle",h.title);setText("hotelAddress",h.address);if(h.image){const im=qs("#hotelImage");im.src=h.image;im.alt=h.title||"Hotel"}setLink("hotelMapsButton",h.mapsButton,h.mapsUrl);qs("#hotelDetails").innerHTML=(h.details||[]).map(x=>`<div><span>${esc(x.icon)}</span><b>${esc(x.title)}</b><small>${esc(x.text)}</small></div>`).join("");
+  const h=site.hotel||{};setText("hotelEyebrow",h.eyebrow);setText("hotelTitle",h.title);setText("hotelAddress",h.address);if(h.image){const im=qs("#hotelImage");im.hidden=false;im.src=h.image;im.alt=h.title||"Hotel"}qs("#hotelMapsButton").hidden=!h.mapsUrl;setLink("hotelMapsButton",h.mapsButton,h.mapsUrl);qs("#hotelDetails").innerHTML=(h.details||[]).map(x=>`<div><span>${esc(x.icon)}</span><b>${esc(x.title)}</b><small>${esc(x.text)}</small></div>`).join("");
   const g=site.studentArea||{};setText("groupIcon",g.icon);setText("groupEyebrow",g.eyebrow);setText("groupTitle",g.title);setText("groupIntro",g.text);setText("uploadButton",g.uploadButton);setText("galleryButton",g.galleryButton);setText("uploadNote",g.note);activateExternal("uploadButton",g.uploadUrl);activateExternal("galleryButton",g.galleryUrl);
   const e=site.emergency||{};setText("emergencyEyebrow",e.eyebrow);setText("emergencyTitle",e.title);setText("emergencyIntro",e.intro);renderEmergency(e.items||[]);
   const a=site.adminArea||{};setText("adminEyebrow",a.eyebrow);setText("adminTitle",a.title);setText("adminIntro",a.text);setText("adminButton",a.button);
   const f=site.footer||{};setText("footerTitle",f.title);setText("footerSubtitle",f.subtitle);setText("footerVersion",f.version);setText("footerUpdated",f.updated);setText("footerTopLink",f.topLink);setText("footerPrivacy",f.privacy);
   fetchJson("version.json").then(v=>{const updated=v.updated||v.date||"";setText("footerVersion",`Version ${v.version}`);if(updated)setText("footerUpdated",`Letzte Aktualisierung: ${updated}`)}).catch(()=>{});
-  const target=new Date(site.departure||journeyData?.trip?.start||"2026-11-21T20:00:00+01:00").getTime(),tripEnd=new Date(site.returnDate||journeyData?.trip?.end||"2026-11-26T23:59:00+01:00").getTime();
+  const target=new Date(site.departure||journeyData?.trip?.start||"").getTime(),tripEnd=new Date(site.returnDate||journeyData?.trip?.end||"").getTime();
   const tick=()=>{
     const now=getJourneyNow(),nowMs=now.getTime(),el=qs("#countdown");if(!el)return;
     const state=currentJourneyState(journeyData,programData.days||[]);
     if(state?.phase==="after"||nowMs>tripEnd){
       setText("countdownLabel",`✅ ${site.tripTitle||"Reise"} abgeschlossen`);
       setText("countdownDateText",journeyData?.after?.title||site.today?.afterTitle||"Schöne Erinnerungen an unsere Reise");
-      el.innerHTML='<div><strong>🇧🇪</strong><small>Reise beendet</small></div>';
+      el.innerHTML=`<div><strong>${isLuxTrip()?'🇱🇺':'🏁'}</strong><small>Reise beendet</small></div>`;
       return;
     }
     if(state?.phase==="during"||nowMs>=target){
@@ -103,10 +114,11 @@ function applySite(site){
       const index=Math.max(0,(programData.days||[]).findIndex(d=>d.id===programDay?.id));
       const dayNumber=index+1,total=Math.max(1,(programData.days||[]).length||6);
       setText("countdownLabel",`${state?.data?.emoji||"📍"} ${state?.data?.title||"Wir sind unterwegs"}`);
-      setText("countdownDateText",programDay?`${programDay.short}, ${programDay.date}2026 · Tag ${dayNumber} von ${total}`:`Tag ${dayNumber} unserer Reise`);
+      setText("countdownDateText",programDay?`${programDay.short}, ${tripDayDate(programDay,site)} · Tag ${dayNumber} von ${total}`:`Tag ${dayNumber} unserer Reise`);
       el.innerHTML=`<div><strong>${dayNumber}</strong><small>Tag von ${total}</small></div><div><strong>${state?.data?.emoji||"🧭"}</strong><small>${esc(state?.data?.place||site.tripDestination||site.tripTitle||"Reise")}</small></div>`;
       return;
     }
+    if(!Number.isFinite(target)){el.textContent="";return}
     let d=target-nowMs;const vals=[];vals.push([Math.floor(d/86400000),"Tage"]);d%=86400000;vals.push([Math.floor(d/3600000),"Stunden"]);d%=3600000;vals.push([Math.floor(d/60000),"Minuten"]);d%=60000;vals.push([Math.floor(d/1000),"Sekunden"]);el.innerHTML=vals.map(v=>`<div><strong>${String(v[0]).padStart(2,"0")}</strong><small>${v[1]}</small></div>`).join("")
   };tick();setInterval(tick,1000);
 }
@@ -490,18 +502,18 @@ let fallbackActive=false;primary.on('tileerror',()=>{if(!fallbackActive){fallbac
   renderMapFrame(0);
 }
 async function loadWeather(places=[]){
-  const isLuxembourgTrip=document.documentElement.dataset.publicTrip==="luxemburg-2027"
-    || location.pathname.split("/").filter(Boolean)[0]==="luxemburg-2027";
+  const isLuxembourgTrip=isLuxTrip();
   const primary=isLuxembourgTrip
     ? {name:"Luxemburg-Stadt",lat:49.61167,lon:6.13}
-    : places[0]||{name:"Brüssel",lat:50.8503,lon:4.3517};
+    : places[0];
   if(isLuxembourgTrip){
     setText("weatherTitle","Wetter in Luxemburg");
     setText("weatherIntro","Aktuelle Wetterinformationen für unsere Reise nach Luxemburg.");
   }
   const current=qs("#weatherCurrent"),forecast=qs("#weatherForecast");
   try{
-    const u=`https://api.open-meteo.com/v1/forecast?latitude=${primary.lat}&longitude=${primary.lon}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=4&timezone=Europe%2FBrussels`;
+    if(!primary)throw new Error("Kein Wetterort");
+    const u=`https://api.open-meteo.com/v1/forecast?latitude=${primary.lat}&longitude=${primary.lon}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=4&timezone=auto`;
     const r=await fetch(u,{cache:"no-store"});
     if(!r.ok)throw new Error(`Wetter-API: ${r.status}`);
     const x=await r.json(),c=x.current||{},w=weatherInfo(c.weather_code),d=x.daily||{};
