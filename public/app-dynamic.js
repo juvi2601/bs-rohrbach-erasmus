@@ -35,7 +35,13 @@ async function init(){
   if(gallery.status==="fulfilled"){galleryData=gallery.value.photos||[];renderGallery(galleryData)}
   fetchJson("/api/media/gallery").then(r=>{const approved=Array.isArray(r?.items)?r.items.map(x=>({...x,_studentPhoto:true})):[];if(approved.length){galleryData=[...approved,...galleryData];renderGallery(galleryData)}}).catch(()=>{});
   if(downloads.status==="fulfilled")renderDownloads(downloads.value.downloads||[]);
-  if(faq.status==="fulfilled")renderFaq(faq.value.items||[]);
+  if(faq.status==="fulfilled"){
+    const items=faq.value.items||[];
+    renderFaq(items.map(item=>isLuxembourgTrip && item.question==="Wann fahren wir ab?" &&
+      item.answer==="Am 2027-01-31 um 20:00 Uhr."
+      ? {...item,answer:"Am 2027-01-31 um 07:00 Uhr."}
+      : item));
+  }
   renderNews(news.status==="fulfilled"?news.value.news||[]:[]);
   if(legal.status==="fulfilled"){legalData=legal.value||{};renderLegalLinks(legalData.footerLinks||[])}
   renderDiary(diary.status==="fulfilled"?diary.value.entries||[]:[]);
